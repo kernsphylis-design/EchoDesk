@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const input = document.getElementById('input');
     const sendImageBtn = document.getElementById('send-image-btn');
     const imageInput = document.getElementById('image-input');
+    const noticePopupsContainer = document.getElementById('notice-popups');
 
     let selectedAgentName = '';
     let selectedAgentId = null;
@@ -26,6 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let externalContext = { createIp: '', vName: '', memberId: '' };
     let defaultMessageText = '';
     let defaultMessageShownByAgent = {}; // { [agentId]: shownMessageText }
+    let hasShownInitialPopups = false; // 标记是否已经显示过初始弹出层
 
     const isMobile = () => window.innerWidth <= 768;
     const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -66,6 +68,103 @@ document.addEventListener('DOMContentLoaded', () => {
             welcomeScreen.classList.remove('hidden');
             chatWindowDiv.classList.add('hidden');
         }
+    }
+
+    // --- 公告弹出层功能 ---
+    function formatTimeForPopup(ts) {
+        try {
+            const d = new Date(ts);
+            const pad = (n) => (n < 10 ? '0' + n : '' + n);
+            return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        } catch (e) { return ''; }
+    }
+
+    function escapeHtmlForPopup(s) {
+        return String(s || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    function showNoticePopup(text, ts) {
+        if (!text || !noticePopupsContainer) return;
+        
+        const popup = document.createElement('div');
+        popup.className = 'notice-popup';
+        
+        const timeStr = formatTimeForPopup(ts);
+        const safeText = escapeHtmlForPopup(text);
+        
+        popup.innerHTML = `
+            <div class="notice-header">
+                <div class="notice-title">📢 系统公告</div>
+                <button class="notice-close" title="关闭">×</button>
+            </div>
+            <div class="notice-content">${safeText}</div>
+            <div class="notice-time">${timeStr}</div>
+        `;
+        
+        // 添加关闭事件
+        const closeBtn = popup.querySelector('.notice-close');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                popup.style.opacity = '0';
+                popup.style.transform = 'translateX(100px)';
+                setTimeout(() => {
+                    if (popup.parentNode) {
+                        popup.parentNode.removeChild(popup);
+                    }
+                }, 300);
+            });
+        }
+        
+        noticePopupsContainer.appendChild(popup);
+        
+        // 自动关闭（10秒后）
+        setTimeout(() => {
+            if (popup.parentNode) {
+                popup.style.opacity = '0';
+                popup.style.transform = 'translateX(100px)';
+                setTimeout(() => {
+                    if (popup.parentNode) {
+                        popup.parentNode.removeChild(popup);
+                    }
+                }, 300);
+            }
+        }, 10000);
+        
+        // 限制最多显示2个弹出层
+        const popups = noticePopupsContainer.querySelectorAll('.notice-popup');
+        if (popups.length > 2) {
+            // 移除最旧的弹出层
+            const oldest = popups[0];
+            oldest.style.opacity = '0';
+            oldest.style.transform = 'translateX(100px)';
+            setTimeout(() => {
+                if (oldest.parentNode) {
+                    oldest.parentNode.removeChild(oldest);
+                }
+            }, 300);
+        }
+    }
+
+    function showInitialNoticePopups() {
+        if (hasShownInitialPopups || !messagesByAgent[NOTICE_AGENT_ID]) return;
+        
+        const notices = messagesByAgent[NOTICE_AGENT_ID];
+        if (!notices || notices.length === 0) return;
+        
+        // 取最新的两个公告（按时间戳排序）
+        const sortedNotices = [...notices].sort((a, b) => b.ts - a.ts);
+        const latestTwo = sortedNotices.slice(0, 2);
+        
+        // 延迟显示，确保DOM已加载
+        setTimeout(() => {
+            latestTwo.forEach(notice => {
+                showNoticePopup(notice.text, notice.ts);
+            });
+            hasShownInitialPopups = true;
+        }, 500);
     }
 
     // --- 事件监听 ---
@@ -266,6 +365,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (String(selectedAgentId) === NOTICE_AGENT_ID) {
             renderMessagesForSelectedAgent();
         }
+        
+        // 显示初始弹出层（如果是第一次接收公告）
+        if (!hasShownInitialPopups) {
+            showInitialNoticePopups();
+        }
     });
 
     socket.on('notice_message', (item) => {
@@ -296,6 +400,9 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             playNotify();
         }
+        
+        // 显示新的公告弹出层
+        showNoticePopup(text, ts);
     });
 
     // --- 辅助函数 ---
@@ -409,7 +516,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 messageElement.innerHTML = `
                     <div class="sender">${escapeHtml(sender)}</div>
                     ${safeSrc ? `<div class="text"><img src="${safeSrc}" alt="image" style="max-width:220px;border-radius:8px;" /></div>` : '<div class="text">[图片]</div>'}
-                    ${safeCaption ? `<div class="text">${safeCaption}</div>` : ''}
+                    ${safeCaption ? `<div class="text">${safeCaption}</div>` : ''}  
                     <div class="meta">${time}</div>
                 `;
             } else {
@@ -496,6 +603,11 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 showSelectionView();
             }
+            
+            // 页面加载完成后显示初始弹出层
+            setTimeout(() => {
+                showInitialNoticePopups();
+            }, 1000);
         } catch (e) {
             console.error("Failed to restore session:", e);
             showSelectionView();

@@ -378,3 +378,136 @@ body {
         /* 移动端显示返回按钮 */
     }
 }
+
+
+/* 输入区域 - 重点修改部分 */
+#form {
+    padding: 10px;
+    border-top: 1px solid #ddd;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    /* 垂直居中 */
+    gap: 8px;
+    /* 按钮间距 */
+}
+
+#input {
+    flex: 1;
+    padding: 10px 15px;
+    border: 1px solid #ddd;
+    border-radius: 20px;
+    outline: none;
+    font-size: 14px;
+}
+
+/* 按钮通用样式 */
+#form button {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+    color: #555;
+}
+
+#form button:hover {
+    background: #f0f0f0;
+}
+
+/* 发送按钮特殊颜色 */
+#form button[type="submit"],
+#form button:last-child {
+    color: #007bff;
+}
+
+#form button:last-child:hover {
+    background: #e6f0ff;
+}
+
+/* --- 公告弹出层样式 --- */
+.notice-popups-container {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 1000;
+    pointer-events: none;
+}
+
+.notice-popup {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    padding: 16px;
+    margin-bottom: 12px;
+    max-width: 320px;
+    width: 100%;
+    pointer-events: auto;
+    opacity: 0;
+    transform: translateX(100px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    animation: slideIn 0.3s ease forwards;
+}
+
+.notice-popup.show {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.notice-popup .notice-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.notice-popup .notice-title {
+    font-weight: 600;
+    color: #1f2937;
+    font-size: 14px;
+}
+
+.notice-popup .notice-close {
+    background: transparent;
+    border: none;
+    color: #6b7280;
+    cursor: pointer;
+    font-size: 18px;
+    padding: 2px;
+    border-radius: 4px;
+}
+
+.notice-popup .notice-close:hover {
+    background: #f3f4f6;
+    color: #1f2937;
+}
+
+.notice-popup .notice-content {
+    font-size: 13px;
+    line-height: 1.4;
+    color: #4b5563;
+    word-wrap: break-word;
+}
+
+.notice-popup .notice-time {
+    font-size: 11px;
+    color: #9ca3af;
+    margin-top: 8px;
+    text-align: right;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(100px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
