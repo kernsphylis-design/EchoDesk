@@ -29,6 +29,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let defaultMessageShownByAgent = {}; // { [agentId]: shownMessageText }
     let hasShownInitialPopups = false; // 标记是否已经显示过初始弹出层
 
+    // 检测是否在 iframe 中
+    const isInIframe = window.self !== window.top;
+
     const isMobile = () => window.innerWidth <= 768;
     const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
     const NOTICE_AGENT_ID = '__notice__';
@@ -86,65 +89,84 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/>/g, '&gt;');
     }
 
-    function showNoticePopup(text, ts) {
-        if (!text || !noticePopupsContainer) return;
-        
-        const popup = document.createElement('div');
-        popup.className = 'notice-popup';
-        
-        const timeStr = formatTimeForPopup(ts);
-        const safeText = escapeHtmlForPopup(text);
-        
-        popup.innerHTML = `
-            <div class="notice-header">
-                <div class="notice-title">📢 系统公告</div>
-                <button class="notice-close" title="关闭">×</button>
-            </div>
-            <div class="notice-content">${safeText}</div>
-            <div class="notice-time">${timeStr}</div>
-        `;
-        
-        // 添加关闭事件
-        const closeBtn = popup.querySelector('.notice-close');
-        if (closeBtn) {
-            closeBtn.addEventListener('click', () => {
-                popup.style.opacity = '0';
-                popup.style.transform = 'translateX(100px)';
-                setTimeout(() => {
-                    if (popup.parentNode) {
-                        popup.parentNode.removeChild(popup);
-                    }
-                }, 300);
-            });
+    // 向父页面发送公告消息
+    function sendNoticeToParent(text, ts) {
+        if (isInIframe) {
+            window.parent.postMessage({
+                type: 'ECHO_DESK_NOTICE',
+                data: {
+                    text: text,
+                    timestamp: ts || Date.now()
+                }
+            }, '*');
         }
-        
-        noticePopupsContainer.appendChild(popup);
-        
-        // 自动关闭（10秒后）
-        setTimeout(() => {
-            if (popup.parentNode) {
-                popup.style.opacity = '0';
-                popup.style.transform = 'translateX(100px)';
+    }
+
+    function showNoticePopup(text, ts) {
+        if (isInIframe) {
+            // 在 iframe 中，发送消息给父页面
+            sendNoticeToParent(text, ts);
+        } else {
+            // 不在 iframe 中，直接显示弹出层
+            if (!text || !noticePopupsContainer) return;
+            
+            const popup = document.createElement('div');
+            popup.className = 'notice-popup';
+            
+            const timeStr = formatTimeForPopup(ts);
+            const safeText = escapeHtmlForPopup(text);
+            
+            popup.innerHTML = `
+                <div class="notice-header">
+                    <div class="notice-title">📢 系统公告</div>
+                    <button class="notice-close" title="关闭">×</button>
+                </div>
+                <div class="notice-content">${safeText}</div>
+                <div class="notice-time">${timeStr}</div>
+            `;
+            
+            // 添加关闭事件
+            const closeBtn = popup.querySelector('.notice-close');
+            if (closeBtn) {
+                closeBtn.addEventListener('click', () => {
+                    popup.style.opacity = '0';
+                    popup.style.transform = 'translateX(100px)';
+                    setTimeout(() => {
+                        if (popup.parentNode) {
+                            popup.parentNode.removeChild(popup);
+                        }
+                    }, 300);
+                });
+            }
+            
+            noticePopupsContainer.appendChild(popup);
+            
+            // 自动关闭（10秒后）
+            setTimeout(() => {
+                if (popup.parentNode) {
+                    popup.style.opacity = '0';
+                    popup.style.transform = 'translateX(100px)';
+                    setTimeout(() => {
+                        if (popup.parentNode) {
+                            popup.parentNode.removeChild(popup);
+                        }
+                    }, 300);
+                }
+            }, 10000);
+            
+            // 限制最多显示2个弹出层
+            const popups = noticePopupsContainer.querySelectorAll('.notice-popup');
+            if (popups.length > 2) {
+                // 移除最旧的弹出层
+                const oldest = popups[0];
+                oldest.style.opacity = '0';
+                oldest.style.transform = 'translateX(100px)';
                 setTimeout(() => {
-                    if (popup.parentNode) {
-                        popup.parentNode.removeChild(popup);
+                    if (oldest.parentNode) {
+                        oldest.parentNode.removeChild(oldest);
                     }
                 }, 300);
             }
-        }, 10000);
-        
-        // 限制最多显示2个弹出层
-        const popups = noticePopupsContainer.querySelectorAll('.notice-popup');
-        if (popups.length > 2) {
-            // 移除最旧的弹出层
-            const oldest = popups[0];
-            oldest.style.opacity = '0';
-            oldest.style.transform = 'translateX(100px)';
-            setTimeout(() => {
-                if (oldest.parentNode) {
-                    oldest.parentNode.removeChild(oldest);
-                }
-            }, 300);
         }
     }
 

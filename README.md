@@ -10,6 +10,7 @@ EchoDesk 是一个将网页聊天与 Telegram Bot 连接的实时客服系统。
 - **会话分组视图**：前端按客服分组展示历史消息
 - **管理员权限**：除 `/help`、`/whoami` 外的命令仅管理员可用
 - **快速部署**：配置 Telegram Bot Token 即可运行
+- **公告弹出层**：支持在嵌入网站右上角显示最新公告提醒
 
 ## 技术栈
 
@@ -86,6 +87,104 @@ _网页与 Telegram 机器人双向同步，客服在 Telegram 直接回复即�
 ```html
 <iframe src="http://localhost:3000" style="width: 800px; height: 500px; border: none;"></iframe>
 ```
+
+### 启用公告弹出层功能
+
+为了让公告弹出层在嵌入网站的右上角显示（而不是在 iframe 内部），需要在您的网站中添加以下 JavaScript 代码：
+
+```html
+<!-- EchoDesk 公告弹出层支持脚本 -->
+<script>
+// 接收来自 EchoDesk 的公告消息
+window.addEventListener('message', function(event) {
+    // 可选：验证消息来源（建议替换为您的实际域名）
+    // if (event.origin !== 'http://your-echodesk-url:3000') return;
+    
+    if (event.data.type === 'ECHO_DESK_NOTICE') {
+        const noticeData = event.data.data;
+        
+        // 创建弹出层容器（如果不存在）
+        let popupContainer = document.getElementById('echodesk-notice-popups');
+        if (!popupContainer) {
+            popupContainer = document.createElement('div');
+            popupContainer.id = 'echodesk-notice-popups';
+            popupContainer.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                z-index: 1000;
+                max-width: 300px;
+            `;
+            document.body.appendChild(popupContainer);
+        }
+        
+        // 限制最多显示2个弹出层
+        if (popupContainer.children.length >= 2) {
+            return;
+        }
+        
+        // 创建弹出层样式
+        const styleId = 'echodesk-popup-styles';
+        if (!document.getElementById(styleId)) {
+            const style = document.createElement('style');
+            style.id = styleId;
+            style.textContent = `
+                @keyframes slideInRight {
+                    from {
+                        transform: translateX(100%);
+                        opacity: 0;
+                    }
+                    to {
+                        transform: translateX(0);
+                        opacity: 1;
+                    }
+                }
+            `;
+            document.head.appendChild(style);
+        }
+        
+        // 创建弹出层
+        const popup = document.createElement('div');
+        popup.style.cssText = `
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            padding: 16px;
+            margin-bottom: 10px;
+            animation: slideInRight 0.3s ease-out;
+            position: relative;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        `;
+        
+        const timeStr = new Date(noticeData.timestamp).toLocaleString('zh-CN', {
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+        
+        popup.innerHTML = `
+            <div style="margin-bottom: 8px; font-size: 14px; line-height: 1.4;">${noticeData.text}</div>
+            <div style="font-size: 12px; color: #666;">${timeStr}</div>
+            <button onclick="this.parentElement.remove()" 
+                    style="position: absolute; top: 8px; right: 8px; background: none; border: none; font-size: 18px; cursor: pointer; color: #999;">×</button>
+        `;
+        
+        popupContainer.appendChild(popup);
+        
+        // 自动关闭（10秒后）
+        setTimeout(() => {
+            if (popup.parentNode) {
+                popup.remove();
+            }
+        }, 10000);
+    }
+});
+</script>
+```
+
+将上述脚本添加到您的网站 HTML 中（通常放在 `</body>` 标签之前），这样当 EchoDesk 发送公告时，就会在您网站的右上角显示弹出层。
 
 ## 联系开发者
 
