@@ -185,13 +185,14 @@ document.addEventListener('DOMContentLoaded', () => {
             latestTwo.forEach(notice => {
                 showNoticePopup(notice.text, notice.ts);
             });
-            hasShownInitialPopups = true;
+            markInitialNoticeFlagShown();
         }, 500);
     }
 
     // --- 事件监听 ---
     socket.on('connect', () => {
         userId = getOrCreateUserId();
+        loadInitialNoticeFlag();
         socket.emit('register_user', userId);
         socket.emit('request_agents');
         restoreSession(); // 在连接建立后恢复会话
@@ -205,6 +206,25 @@ document.addEventListener('DOMContentLoaded', () => {
         const uid = 'u_' + Math.random().toString(36).slice(2, 10) + '-' + Date.now().toString(36);
         try { localStorage.setItem('user_id', uid); } catch (e) {}
         return uid;
+    }
+
+    function getInitialNoticeFlagKey() {
+        return `echodesk_initial_notices_shown_${userId || getOrCreateUserId()}`;
+    }
+
+    function loadInitialNoticeFlag() {
+        try {
+            hasShownInitialPopups = sessionStorage.getItem(getInitialNoticeFlagKey()) === '1';
+        } catch (e) {
+            hasShownInitialPopups = false;
+        }
+    }
+
+    function markInitialNoticeFlagShown() {
+        hasShownInitialPopups = true;
+        try {
+            sessionStorage.setItem(getInitialNoticeFlagKey(), '1');
+        } catch (e) {}
     }
 
     socket.on('update_agents', (agents) => {
@@ -629,7 +649,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // 页面加载完成后显示初始弹出层
             setTimeout(() => {
                 showInitialNoticePopups();
-            }, 1000);
+            }, 300);
         } catch (e) {
             console.error("Failed to restore session:", e);
             showSelectionView();
@@ -639,4 +659,5 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- 初始化 ---
     // 初始视图由 restoreSession 控制
     userId = getOrCreateUserId(); // 确保 userId 在连接前已存在
+    loadInitialNoticeFlag();
 });
