@@ -287,7 +287,13 @@ _网页与 Telegram 机器人双向同步，客服在 Telegram 直接回复即�
         // 添加公告弹出层功能
         const noticePopupsContainer = document.getElementById('webbot-notice-popups');
         let hasShownInitialNotices = false;
+        let hasHashNavigated = Boolean(window.__ECHODESK_HASH_NAVIGATED__);
         const shownNoticeIds = new Set();
+
+        window.addEventListener('hashchange', () => {
+            hasHashNavigated = true;
+            window.__ECHODESK_HASH_NAVIGATED__ = true;
+        });
         
         function formatTimeForPopup(ts) {
             try {
@@ -385,6 +391,9 @@ _网页与 Telegram 机器人双向同步，客服在 Telegram 直接回复即�
         window.addEventListener('message', (event) => {
             // 注意：在生产环境中应该验证 event.origin
             if (event.data && event.data.type === 'webbot_notice') {
+                if (hasHashNavigated) {
+                    return;
+                }
                 const noticeData = event.data.data;
                 if (noticeData && noticeData.text) {
                     showWebbotNotice(

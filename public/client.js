@@ -28,6 +28,12 @@ document.addEventListener('DOMContentLoaded', () => {
     let defaultMessageText = '';
     let defaultMessageShownByAgent = {}; // { [agentId]: shownMessageText }
     let hasShownInitialPopups = false; // 标记是否已经显示过初始弹出层
+    let hasHashNavigated = Boolean(window.__ECHODESK_HASH_NAVIGATED__);
+
+    window.addEventListener('hashchange', () => {
+        hasHashNavigated = true;
+        window.__ECHODESK_HASH_NAVIGATED__ = true;
+    });
 
     // 检测是否在 iframe 中
     const isInIframe = window.self !== window.top;
@@ -171,7 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function showInitialNoticePopups() {
-        if (hasShownInitialPopups || !messagesByAgent[NOTICE_AGENT_ID]) return;
+        if (hasShownInitialPopups || hasHashNavigated || !messagesByAgent[NOTICE_AGENT_ID]) return;
         
         const notices = messagesByAgent[NOTICE_AGENT_ID];
         if (!notices || notices.length === 0) return;
@@ -179,13 +185,14 @@ document.addEventListener('DOMContentLoaded', () => {
         // 取最新的两个公告（按时间戳排序）
         const sortedNotices = [...notices].sort((a, b) => b.ts - a.ts);
         const latestTwo = sortedNotices.slice(0, 2);
+
+        markInitialNoticeFlagShown();
         
         // 延迟显示，确保DOM已加载
         setTimeout(() => {
             latestTwo.forEach(notice => {
                 showNoticePopup(notice.text, notice.ts);
             });
-            markInitialNoticeFlagShown();
         }, 500);
     }
 
@@ -208,13 +215,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return uid;
     }
 
-    function getInitialNoticeFlagKey() {
-        return `echodesk_initial_notices_shown_${userId || getOrCreateUserId()}`;
-    }
-
     function loadInitialNoticeFlag() {
         try {
-            hasShownInitialPopups = sessionStorage.getItem(getInitialNoticeFlagKey()) === '1';
+            hasShownInitialPopups = Boolean(window.__ECHODESK_INITIAL_NOTICES_SHOWN__);
+            hasHashNavigated = hasHashNavigated || Boolean(window.__ECHODESK_HASH_NAVIGATED__);
         } catch (e) {
             hasShownInitialPopups = false;
         }
@@ -222,9 +226,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function markInitialNoticeFlagShown() {
         hasShownInitialPopups = true;
-        try {
-            sessionStorage.setItem(getInitialNoticeFlagKey(), '1');
-        } catch (e) {}
+        window.__ECHODESK_INITIAL_NOTICES_SHOWN__ = true;
     }
 
     socket.on('update_agents', (agents) => {
@@ -409,7 +411,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         
         // 显示初始弹出层（如果是第一次接收公告）
-        if (!hasShownInitialPopups) {
+        if (!hasShownInitialPopups && !hasHashNavigated) {
             showInitialNoticePopups();
         }
     });
@@ -648,7 +650,9 @@ document.addEventListener('DOMContentLoaded', () => {
             
             // 页面加载完成后显示初始弹出层
             setTimeout(() => {
-                showInitialNoticePopups();
+                if (!hasHashNavigated) {
+                    showInitialNoticePopups();
+                }
             }, 300);
         } catch (e) {
             console.error("Failed to restore session:", e);
